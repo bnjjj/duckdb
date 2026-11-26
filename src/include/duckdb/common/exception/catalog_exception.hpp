@@ -36,6 +36,8 @@ public:
 	}
 
 	static CatalogException MissingEntry(const EntryLookupInfo &lookup_info, const string &suggestion);
+	//! Missing schema metadata includes the entry name and a JSON array of schema components, excluding the catalog.
+	static CatalogException MissingSchema(const EntryLookupInfo &lookup_info, const vector<string> &schema_path);
 	static CatalogException MissingEntry(CatalogType type, const Identifier &name, const string &suggestion,
 	                                     QueryErrorContext context = QueryErrorContext());
 	static CatalogException MissingEntry(const string &type, const Identifier &name,

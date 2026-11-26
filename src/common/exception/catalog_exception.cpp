@@ -1,4 +1,5 @@
 #include "duckdb/common/exception/catalog_exception.hpp"
+#include "duckdb/common/json_document.hpp"
 #include "duckdb/common/query_location.hpp"
 #include "duckdb/common/to_string.hpp"
 #include "duckdb/common/string_util.hpp"
@@ -12,6 +13,26 @@ CatalogException::CatalogException(const string &msg) : Exception(ExceptionType:
 
 CatalogException::CatalogException(const unordered_map<string, string> &extra_info, const string &msg)
     : Exception(extra_info, ExceptionType::CATALOG, msg) {
+}
+
+CatalogException CatalogException::MissingSchema(const EntryLookupInfo &lookup_info,
+                                                 const vector<string> &schema_path) {
+	D_ASSERT(!schema_path.empty());
+	auto extra_info = Exception::InitializeExtraInfo("MISSING_SCHEMA", lookup_info.GetErrorContext().query_location);
+	extra_info["name"] = lookup_info.GetEntryName();
+	extra_info["type"] = CatalogTypeToString(lookup_info.GetCatalogType());
+	JSONWriter writer;
+	auto components = writer.CreateArray();
+	for (auto &component : schema_path) {
+		components.AppendString(component);
+	}
+	writer.SetRoot(components);
+	extra_info["schema_path"] = writer.ToString(JSONWriteFlags::ALLOW_INVALID_UNICODE);
+	auto schema_name = StringUtil::Join(schema_path, ".");
+	auto relation_name = schema_name + "." + lookup_info.GetEntryName();
+	return CatalogException(
+	    extra_info, StringUtil::Format("%s with name \"%s\" does not exist because schema \"%s\" does not exist.",
+	                                   CatalogTypeToString(lookup_info.GetCatalogType()), relation_name, schema_name));
 }
 
 CatalogException CatalogException::MissingEntry(const EntryLookupInfo &lookup_info, const string &suggestion) {

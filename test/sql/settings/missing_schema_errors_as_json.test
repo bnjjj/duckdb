@@ -1,0 +1,93 @@
+# name: test/sql/settings/missing_schema_errors_as_json.test
+# description: Missing schema errors expose identifier components independently of diagnostic prose
+# group: [settings]
+
+statement ok
+ATTACH ':memory:' AS lake;
+
+statement ok
+USE lake;
+
+statement ok
+CREATE SCHEMA project_a;
+
+# The human-readable diagnostic is unchanged.
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+Table with name "project_a.public.orders" does not exist because schema "project_a.public" does not exist.
+
+statement ok
+SET errors_as_json=true;
+
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+"error_subtype":"MISSING_SCHEMA"
+
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+"type":"Table"
+
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+"name":"orders"
+
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+"schema_path":"[\"project_a\",\"public\"]"
+
+statement error
+SELECT COUNT(*) FROM lake.project_a.public.orders;
+----
+"position":"21"
+
+# A single schema and an absent root retain their components too.
+statement error
+SELECT * FROM lake.absent.orders;
+----
+"schema_path":"[\"absent\"]"
+
+statement error
+SELECT * FROM lake.absent.child.orders;
+----
+"schema_path":"[\"absent\",\"child\"]"
+
+# Dots, quotes, backslashes and Unicode are part of names, not separators.
+statement error
+SELECT * FROM lake."a.b"."c""d"."table.name";
+----
+"schema_path":"[\"a.b\",\"c\\\"d\"]"
+
+statement error
+SELECT * FROM lake."a.b"."c""d"."table.name";
+----
+"name":"table.name"
+
+statement error
+SELECT * FROM lake."a\b"."数据".orders;
+----
+"schema_path":"[\"a\\\\b\",\"数据\"]"
+
+# Nested non-table lookups use the same structured diagnostic.
+statement error
+SELECT lake.project_a.absent.missing_function(1);
+----
+"type":"Scalar Function"
+
+statement error
+SELECT lake.project_a.absent.missing_function(1);
+----
+"error_subtype":"MISSING_SCHEMA"
+
+# A missing entry in an existing schema keeps its existing subtype.
+statement ok
+CREATE SCHEMA project_a.public;
+
+statement error
+SELECT * FROM lake.project_a.public.orders;
+----
+"error_subtype":"MISSING_ENTRY"

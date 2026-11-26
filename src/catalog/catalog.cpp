@@ -1300,12 +1300,7 @@ CatalogEntryLookup Catalog::TryLookupEntry(CatalogEntryRetriever &retriever, con
 			}
 		}
 		if (!schema_components.empty()) {
-			auto schema_name = StringUtil::Join(schema_components, ".");
-			string relation_name = schema_name + "." + lookup_info.GetEntryName();
-			auto except =
-			    CatalogException(lookup_info.GetErrorContext(),
-			                     "%s with name \"%s\" does not exist because schema \"%s\" does not exist.",
-			                     CatalogTypeToString(lookup_info.GetCatalogType()), relation_name, schema_name);
+			auto except = CatalogException::MissingSchema(lookup_info, schema_components);
 			return {nullptr, nullptr, ErrorData(except)};
 		}
 	}
